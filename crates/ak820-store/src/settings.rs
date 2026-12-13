@@ -36,6 +36,11 @@ pub struct Settings {
     pub check_updates: bool,
     /// Release tag the user pressed "Later" on.
     pub skipped_update: String,
+    /// When the app first launched (Unix seconds). Used for the one-time
+    /// "support us" nudge shown a week after the first launch.
+    pub first_launch: Option<i64>,
+    /// The one-time week-after-launch nudge has already been shown.
+    pub donate_nudge_shown: bool,
 }
 
 impl Default for Settings {
@@ -53,6 +58,8 @@ impl Default for Settings {
             sync_interval_secs: 0,
             check_updates: true,
             skipped_update: String::new(),
+            first_launch: None,
+            donate_nudge_shown: false,
         }
     }
 }
@@ -103,6 +110,8 @@ mod tests {
             sync_interval_secs: 300,
             check_updates: false,
             skipped_update: "v9.9.9".into(),
+            first_launch: None,
+            donate_nudge_shown: false,
         };
         let json = serde_json::to_string(&settings).unwrap();
         let parsed: Settings = serde_json::from_str(&json).unwrap();

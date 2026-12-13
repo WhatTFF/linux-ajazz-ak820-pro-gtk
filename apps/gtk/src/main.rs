@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::mpsc::TryRecvError;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ak820_device::{Device, DeviceLock};
 use ak820_proto::{build_payload, parse_payload, CivilTime, FRAME_BYTES, MAX_FRAMES};
@@ -50,6 +50,11 @@ const PREVIEW_PX: i32 = 244;
 const CANVAS_PX: i32 = 384;
 const THUMB_PX: i32 = 114;
 const HIST_PX: i32 = 92;
+
+/// Where the project accepts one-off tips (same author as Unplug).
+const KOFI_URL: &str = "https://ko-fi.com/whattff";
+/// One week, in seconds. The support nudge fires once, a week after first launch.
+const WEEK_SECS: i64 = 7 * 24 * 60 * 60;
 
 /// App-wide editable state.
 #[derive(Clone)]
@@ -575,7 +580,16 @@ fn main() {
     start_preview_timer(&w);
     start_watchers(&w);
 
-    let initial = settings::Settings::load();
+    let mut initial = settings::Settings::load();
+    if initial.first_launch.is_none() {
+        initial.first_launch = Some(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0),
+        );
+        let _ = initial.save();
+    }
     let _ = autostart::set(initial.start_at_login);
 
     // The tray indicator must exist before the window is hidden, otherwise a
@@ -668,6 +682,7 @@ fn main() {
     }
 
     schedule_update_check(&w);
+    maybe_show_support_nudge(&w, &initial);
     gtk::main();
 }
 
@@ -4469,6 +4484,75 @@ fn refresh_history(w: &Widgets) {
     list.show_all();
 }
 
+/// Once, a week after the first launch: offer to support the project on ko-fi.
+/// The flag is written before the dialog opens, so it can never become a
+/// recurring nag (mirrors Unplug's "A week with Unplug" nudge).
+fn maybe_show_support_nudge(w: &Widgets, s: &settings::Settings) {
+    let Some(first) = s.first_launch else {
+        return;
+    };
+    if s.donate_nudge_shown {
+        return;
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    if now < first + WEEK_SECS {
+        return;
+    }
+    let mut s = s.clone();
+    s.donate_nudge_shown = true;
+    let _ = s.save();
+    show_support_dialog(w);
+}
+
+/// One-off donation offer: free app, no ads, no account, nothing unlocked by
+/// donating and nothing taken away for skipping it.
+fn show_support_dialog(w: &Widgets) {
+    let dialog = Dialog::new();
+    dialog.set_title("A week with AK820 Screen Studio");
+    dialog.set_transient_for(Some(&w.window));
+    dialog.set_modal(true);
+    dialog.set_default_size(560, -1);
+    dialog.add_button("Not now", ResponseType::Cancel);
+    dialog.add_button("Donate on ko-fi", ResponseType::Apply);
+    if let Some(btn) = dialog.get_widget_for_response(ResponseType::Apply) {
+        add_class(&btn, "primary");
+    }
+
+    let area = dialog.get_content_area();
+    area.set_spacing(12);
+    area.set_margin_start(22);
+    area.set_margin_end(22);
+    area.set_margin_top(20);
+    area.set_margin_bottom(18);
+    area.pack_start(
+        &mk_label("A WEEK WITH AK820 SCREEN STUDIO", "section-title"),
+        false,
+        false,
+        0,
+    );
+    let body = mk_label(
+        "AK820 Screen Studio is free, open source, and has no ads, no account \
+         and no paid tier. If it has helped you, you can chip in any amount \
+         on ko-fi. Nothing is unlocked by donating and nothing is taken away \
+         for skipping it.",
+        "faint",
+    );
+    body.set_line_wrap(true);
+    body.set_selectable(true);
+    area.pack_start(&body, false, false, 0);
+
+    dialog.connect_response(move |_dlg, response| {
+        if response == ResponseType::Apply {
+            let _ = update::open_url(KOFI_URL);
+        }
+    });
+
+    dialog.show_all();
+}
+
 fn open_settings(w: &Widgets) {
     let s = settings::Settings::load();
     let dialog = Dialog::new();
@@ -4587,6 +4671,27 @@ fn open_settings(w: &Widgets) {
         });
     }
     area.pack_start(&update_card, false, false, 0);
+
+    // ---- Support ----
+    let (support_card, support_in) = group("Support");
+    let support_hint = mk_label(
+        "AK820 Screen Studio is free, open source, and has no ads, no account \
+         and no paid tier. If it has helped you, you can chip in any amount \
+         on ko-fi. Nothing is unlocked by donating and nothing is taken away \
+         for skipping it.",
+        "faint",
+    );
+    support_hint.set_line_wrap(true);
+    support_in.pack_start(&support_hint, false, false, 0);
+    let donate_btn = Button::with_label("Donate on ko-fi");
+    add_class(&donate_btn, "primary");
+    support_in.pack_start(&donate_btn, false, false, 0);
+    area.pack_start(&support_card, false, false, 0);
+    {
+        donate_btn.connect_clicked(move |_| {
+            let _ = update::open_url(KOFI_URL);
+        });
+    }
 
     dialog.show_all();
 
