@@ -3,7 +3,7 @@
 %global _build_id_links none
 
 Name:           ak820-gtk
-Version:        1.0.1
+Version:        1.0.2
 Release:        1%{?dist}
 Summary:        GTK3 control app for the AJAZZ / Epomaker AK820 Pro TFT screen
 
@@ -76,6 +76,12 @@ rm -rf %{buildroot}
 %{_datadir}/doc/ak820-gtk/UPSTREAM.md
 
 %changelog
+* Sun Dec 13 2026 Emin G. <emin.by@outlook.com> - 1.0.2-1
+- Add a one-off support nudge shown a week after first launch, plus a
+  Support card in Settings (Settings -> Support -> Donate), both linking
+  to ko-fi.com/whattff. Nothing is unlocked by donating and nothing is
+  taken away for skipping it.
+
 * Mon Nov 02 2026 Emin G. <emin.by@outlook.com> - 1.0.1-1
 - Clock sync on connection is now a visible setting ("Sync the clock when
   the keyboard connects") and also runs when the keyboard is already
