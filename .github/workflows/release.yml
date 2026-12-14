@@ -49,7 +49,7 @@ jobs:
             ak820-gtk.spec
           cp rpmbuild/RPMS/x86_64/ak820-gtk-[0-9]*.rpm .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpm
           path: ak820-gtk-[0-9]*.rpm
@@ -125,7 +125,7 @@ jobs:
           chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
           dpkg-deb --build --root-owner-group "$root" "ak820-gtk_${version}_amd64.deb"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: deb
           path: ak820-gtk_*.deb
@@ -179,7 +179,7 @@ jobs:
           ARCH=x86_64 NO_STRIP=1 squashfs-root/AppRun --no-appstream \
             "$appdir" "ak820-gtk_${version}_amd64.AppImage"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: appimage
           path: ak820-gtk_*.AppImage
@@ -189,7 +189,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [rpm, deb, appimage]
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
