@@ -642,7 +642,10 @@ fn main() {
     w.dongle_banner.hide();
     update_dongle_banner(&w);
     w.sync_btn.set_sensitive(false);
-    if (initial.start_minimized || tray_flag) && has_tray {
+    // Only hide on an autostart launch (which runs `ak820-gtk --tray`) and only
+    // when "Start hidden in the tray" is enabled. Opening the app manually must
+    // always show the window.
+    if tray_flag && initial.start_minimized && has_tray {
         window.hide();
 
         // At login the app can start before the desktop's StatusNotifier
