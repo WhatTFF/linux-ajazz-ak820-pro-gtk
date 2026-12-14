@@ -706,29 +706,75 @@ fn install_theme() {
 fn start_preview_timer(w: &Widgets) {
     let app = Rc::clone(&w.app);
     let preview = w.preview.clone();
-    let index = Cell::new(0usize);
-    let elapsed = Cell::new(0u64);
-    glib::timeout_add_local(16, move || {
-        let out = app.output.borrow();
-        if out.is_empty() {
-            index.set(0);
-            elapsed.set(0);
-            return Continue(true);
+    let window = w.window.clone();
+    let index = Rc::new(Cell::new(0usize));
+    let elapsed = Rc::new(Cell::new(0u64));
+    let source: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
+
+    // The preview only needs to animate while the window is mapped. Running it
+    // while hidden in the tray allocates a fresh pixbuf every ~16 ms for
+    // something nobody can see, which raises RSS and burns CPU for nothing.
+    // Start on `map`, stop and free the source on `unmap`.
+    let schedule = {
+        let source = Rc::clone(&source);
+        let app = Rc::clone(&app);
+        let preview = preview.clone();
+        let index = Rc::clone(&index);
+        let elapsed = Rc::clone(&elapsed);
+        move || {
+            if source.borrow().is_some() {
+                return;
+            }
+            let app = Rc::clone(&app);
+            let preview = preview.clone();
+            let index = Rc::clone(&index);
+            let elapsed = Rc::clone(&elapsed);
+            let id = glib::timeout_add_local(16, move || {
+                let out = app.output.borrow();
+                if out.is_empty() {
+                    index.set(0);
+                    elapsed.set(0);
+                    return Continue(true);
+                }
+                if index.get() >= out.len() {
+                    index.set(0);
+                }
+                let delay = out[index.get()].delay_ms.max(16) as u64;
+                elapsed.set(elapsed.get() + 16);
+                if elapsed.get() >= delay {
+                    elapsed.set(0);
+                    let i = index.get();
+                    let pb = pixbuf_from_rgba(&out[i].image, PREVIEW_PX);
+                    preview.set_from_pixbuf(Some(&pb));
+                    index.set((i + 1) % out.len());
+                }
+                Continue(true)
+            });
+            *source.borrow_mut() = Some(id);
         }
-        if index.get() >= out.len() {
-            index.set(0);
+    };
+    let stop = {
+        let source = Rc::clone(&source);
+        move || {
+            if let Some(id) = source.borrow_mut().take() {
+                glib::source_remove(id);
+            }
         }
-        let delay = out[index.get()].delay_ms.max(16) as u64;
-        elapsed.set(elapsed.get() + 16);
-        if elapsed.get() >= delay {
-            elapsed.set(0);
-            let i = index.get();
-            let pb = pixbuf_from_rgba(&out[i].image, PREVIEW_PX);
-            preview.set_from_pixbuf(Some(&pb));
-            index.set((i + 1) % out.len());
-        }
-        Continue(true)
-    });
+    };
+
+    let schedule = Rc::new(schedule);
+    let stop = Rc::new(stop);
+    {
+        let schedule = Rc::clone(&schedule);
+        window.connect_map(move |_| (*schedule)());
+    }
+    {
+        let stop = Rc::clone(&stop);
+        window.connect_unmap(move |_| (*stop)());
+    }
+    if window.get_mapped() {
+        (*schedule)();
+    }
 }
 
 // ---------- small UI helpers ----------
@@ -3791,9 +3837,16 @@ fn connect_editor(w: &Widgets, app: &Rc<App>) {
             let ah = area.get_allocated_height().max(1) as f64;
             let x = ((ax * W as f64 / aw) as i32).clamp(0, W - 1);
             let y = ((ay * H as f64 / ah) as i32).clamp(0, H - 1);
-            app.draw_undo
-                .borrow_mut()
-                .push(app.draw_buffer.borrow().clone());
+            {
+                let mut undo = app.draw_undo.borrow_mut();
+                undo.push(app.draw_buffer.borrow().clone());
+                // Each snapshot is a full 128×128 RGBA image (~64 KB); keep the
+                // stack bounded so a long drawing session can't grow it forever.
+                const UNDO_LIMIT: usize = 50;
+                while undo.len() > UNDO_LIMIT {
+                    undo.remove(0);
+                }
+            }
             drawing.set(true);
             last.set((x, y));
             stamp(&app, x, y, x, y);
