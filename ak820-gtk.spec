@@ -3,7 +3,7 @@
 %global _build_id_links none
 
 Name:           ak820-gtk
-Version:        1.0.2
+Version:        1.0.3
 Release:        1%{?dist}
 Summary:        GTK3 control app for the AJAZZ / Epomaker AK820 Pro TFT screen
 
@@ -76,6 +76,12 @@ rm -rf %{buildroot}
 %{_datadir}/doc/ak820-gtk/UPSTREAM.md
 
 %changelog
+* Mon Dec 14 2026 Emin G. <emin.by@outlook.com> - 1.0.3-1
+- Start hidden in the tray only on an autostart launch; opening the app
+  manually always shows the window.
+- Lower idle memory use: stop the preview animation while hidden in the
+  tray, cap the draw undo history, and bound glibc malloc arenas.
+
 * Sun Dec 13 2026 Emin G. <emin.by@outlook.com> - 1.0.2-1
 - Add a one-off support nudge shown a week after first launch, plus a
   Support card in Settings (Settings -> Support -> Donate), both linking
