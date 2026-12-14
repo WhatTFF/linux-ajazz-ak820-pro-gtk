@@ -556,6 +556,15 @@ fn claim_instance() -> Instance {
 }
 
 fn main() {
+    // glibc hands each thread its own malloc arena (up to 8 × cores by default),
+    // and this app uses short-lived worker threads for sync, update checks,
+    // GIPHY and uploads. Every arena reserves a large heap region even when
+    // nearly empty, which inflates the private data size — measured ~169 MB
+    // VmData against ~108 MB VmRSS. Cap the arena count before GTK allocates.
+    // Respect an explicit value if the user already set one.
+    if std::env::var_os("MALLOC_ARENA_MAX").is_none() {
+        std::env::set_var("MALLOC_ARENA_MAX", "2");
+    }
     let listener = match claim_instance() {
         Instance::Running => return,
         Instance::Listener(listener) => Some(listener),
