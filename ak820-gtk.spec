@@ -3,7 +3,7 @@
 %global _build_id_links none
 
 Name:           ak820-gtk
-Version:        1.0.3
+Version:        1.0.4
 Release:        1%{?dist}
 Summary:        GTK3 control app for the AJAZZ / Epomaker AK820 Pro TFT screen
 
@@ -76,6 +76,10 @@ rm -rf %{buildroot}
 %{_datadir}/doc/ak820-gtk/UPSTREAM.md
 
 %changelog
+* Wed Dec 16 2026 Emin G. <emin.by@outlook.com> - 1.0.4-1
+- App and tray icon now have a transparent background instead of an
+  opaque dark square.
+
 * Mon Dec 14 2026 Emin G. <emin.by@outlook.com> - 1.0.3-1
 - Start hidden in the tray only on an autostart launch; opening the app
   manually always shows the window.
